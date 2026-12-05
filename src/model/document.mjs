@@ -1,6 +1,8 @@
 export const SHAPES = ["ring", "triangle", "cross", "square"];
 export const SHAPE_LABELS = { ring: "圆环", triangle: "三角", cross: "十字", square: "方框" };
-export const LIMITS = { objects: 150, cells: 40, vertices: 24 };
+export const LIMITS = { objects: 150, cells: 40, vertices: 24, folds: 6 };
+export const FOLD_SAFETY = { min: 1, max: 20, default: 4 };
+export const FOLD_ORIENTATIONS = ["horizontal", "vertical"];
 export const DOTS = { diameter: 1.5, pitch: 2.5, advance: 6 };
 
 export function validate(doc) {
@@ -17,6 +19,17 @@ export function validate(doc) {
       || !number(paper?.margin, 2, Math.min(paper.width, paper.height) / 4)) fail("纸张尺寸或页边无效。");
   if (!number(rules?.gap, 0.5, 15)) fail("净距须为 0.5 至 15 毫米。");
   if (!Array.isArray(objects) || objects.length > LIMITS.objects) fail("图元数量超限。");
+  const folds = Array.isArray(doc.folds) ? doc.folds : [];
+  if (folds.length > LIMITS.folds) fail("折痕数量超限。");
+  const foldIds = new Set();
+  for (const fold of folds) {
+    if (!fold || !/^[a-zA-Z0-9_-]{1,48}$/u.test(fold.id ?? "") || typeof fold.id !== "string"
+        || foldIds.has(fold.id) || !FOLD_ORIENTATIONS.includes(fold.orientation)) fail("折痕身份或方向无效。");
+    foldIds.add(fold.id);
+    const axisLimit = fold.orientation === "horizontal" ? paper.height : paper.width;
+    if (!number(fold.axis, paper.margin, axisLimit - paper.margin)) fail("折痕位置须落在纸面留白内。");
+    if (!number(fold.safety, FOLD_SAFETY.min, FOLD_SAFETY.max)) fail("折痕安全带半宽须为 " + FOLD_SAFETY.min + " 至 " + FOLD_SAFETY.max + " 毫米。");
+  }
   const ids = new Set();
   for (const object of objects) {
     if (!object || !/^[a-zA-Z0-9_-]{1,48}$/u.test(object.id ?? "") || typeof object.id !== "string"
@@ -32,6 +45,11 @@ export function validate(doc) {
         const next = object.points[i + 1];
         return next && Math.hypot(point.x - next.x, point.y - next.y) < 0.5;
       })) fail("相邻折点须至少相隔 0.5 毫米。");
+      if (object.crossings !== undefined && (!Array.isArray(object.crossings)
+          || object.crossings.some(item => !item || !foldIds.has(item.fold)
+            || !number(item.at, -1000, 1000)))) fail("跨折点只能引用本页已有的折痕。");
+      if (new Set((object.crossings ?? []).map(item => item.fold)).size !== (object.crossings ?? []).length)
+        fail("一条凸线对同一折痕只能指定一个跨点。");
     } else if (object.kind === "symbol") {
       if (!position(object.x) || !position(object.y) || !SHAPES.includes(object.shape)
           || !number(object.size, 4, 32)) fail("触符形状、尺寸或位置无效。");
@@ -74,4 +92,26 @@ export function parseCells(text) {
 export function formatCells(cells) {
   return cells.map(mask => Array.from({ length: 6 }, (_, i) => mask & (1 << i) ? i + 1 : "")
     .join("") || "0").join(" ");
+}
+
+export function foldLabel(fold) {
+  return (fold.orientation === "horizontal" ? "横折" : "竖折") + " @ " + fold.axis + " mm";
+}
+
+export function withFolds(doc, folds) {
+  const foldIds = new Set(folds.map(fold => fold.id));
+  const objects = doc.objects.map(object => object.kind === "line"
+    ? { ...object, crossings: (object.crossings ?? []).filter(item => foldIds.has(item.fold)) }
+    : object);
+  return validate({ ...doc, folds, objects });
+}
+
+// 纸张尺寸或留白变化后，把折痕轴位收回新的可印区域，避免旧折痕落到纸面外。
+export function clampFoldsToPaper(doc, paper) {
+  const folds = (doc.folds ?? []).map(fold => {
+    const limit = fold.orientation === "horizontal" ? paper.height : paper.width;
+    const axis = Math.min(Math.max(fold.axis, paper.margin), Math.max(paper.margin, limit - paper.margin));
+    return { ...fold, axis: Math.round(axis * 100) / 100 };
+  });
+  return { ...doc, paper, folds };
 }

@@ -14,6 +14,9 @@ const printRules = `
   th{background:#edf7f9}
   tr{break-inside:avoid}
   .small{color:#47585d;font-size:0.9em}
+  .fold-band{fill:#c98a57;fill-opacity:.16;stroke:#b06d3a;stroke-width:.25;stroke-dasharray:3 2}
+  .fold-axis{fill:none;stroke:#9a5a2c;stroke-width:.35;stroke-dasharray:6 2 1.5 2}
+  .fold-crossing{fill:#1d6a4f;fill-opacity:.25;stroke:#1d6a4f;stroke-width:.4}
   @media print{body{max-width:none;margin:0;padding:0}h2{break-after:avoid}}
 `;
 

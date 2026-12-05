@@ -1,3 +1,5 @@
+import { foldIssues } from "../geometry/fold.mjs";
+
 const EPSILON = 1e-7;
 
 function dot(a, b) { return a.x * b.x + a.y * b.y; }
@@ -89,5 +91,6 @@ export function inspectPage(doc, scene) {
       }
     }
   }
+  issues.push(...foldIssues(doc, scene));
   return issues;
 }

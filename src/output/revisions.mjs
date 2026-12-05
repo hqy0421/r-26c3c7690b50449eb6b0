@@ -10,6 +10,9 @@ th{background:#e5ede5;}
 .views{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;}
 .views svg{display:block;width:100%;height:auto;max-height:35rem;background:#f6f6f1;}
 .page-edge{stroke:#9aaba0;fill:none;stroke-dasharray:2 2;}
+.fold-band{fill:#c98a57;fill-opacity:.16;stroke:#b06d3a;stroke-width:.25;stroke-dasharray:3 2;}
+.fold-axis{fill:none;stroke:#9a5a2c;stroke-width:.35;stroke-dasharray:6 2 1.5 2;}
+.fold-crossing{fill:#1d6a4f;fill-opacity:.25;stroke:#1d6a4f;stroke-width:.4;}
 .legend-caption{fill:#46594b;}
 .warning{stroke:#9b5349;}
 .handle{display:none;}

@@ -1,5 +1,5 @@
 import { escapeText } from "../output/svg.mjs";
-import { formatCells, LIMITS, SHAPES, SHAPE_LABELS } from "../model/document.mjs";
+import { FOLD_ORIENTATIONS, FOLD_SAFETY, formatCells, foldLabel, LIMITS, SHAPES, SHAPE_LABELS } from "../model/document.mjs";
 
 export function option(value, label, selected) {
   return '<option value="' + escapeText(value) + '"' + (value === selected ? " selected" : "") + '>' + escapeText(label) + '</option>';
@@ -27,7 +27,20 @@ function cellEditor(cells, current) {
     + (cells.length === 1 ? ' disabled' : '') + '>删除此格</button></div></fieldset>';
 }
 
-export function objectFields(object, cell) {
+function crossingFields(object, folds) {
+  if (!folds.length) return "";
+  const permits = new Map((object.crossings ?? []).map(item => [item.fold, item.at]));
+  const rows = folds.map(fold => {
+    const name = "cross-" + fold.id;
+    const value = permits.get(fold.id);
+    return '<label>' + escapeText(foldLabel(fold)) + '（沿折跨点 mm，留空不跨）'
+      + '<input name="' + name + '" type="number" step="any" maxlength="250"'
+      + (value === undefined ? "" : ' value="' + escapeText(value) + '"') + '></label>';
+  }).join("");
+  return '<fieldset><legend>跨折放行</legend><p class="hint">只有真正需要跨折时填写；该位置之外进入安全带仍会报警。</p>' + rows + "</fieldset>";
+}
+
+export function objectFields(object, cell, folds = []) {
   if (!object) return '<p class="hint">选中图元后可以编辑。</p>';
   const label = field("name", "对象名称", object.name);
   const coords = '<div class="fields">' + number("x", "X（毫米）", object.x)
@@ -41,7 +54,8 @@ export function objectFields(object, cell) {
       + (object.points.length > 2 ? '<button type="button" data-remove-vertex="' + i + '">删除折点</button>' : '') + '</fieldset>').join("");
     fields = '<label>线型<select name="pattern">' + option("solid", "实线", object.pattern)
       + option("dashed", "虚线", object.pattern) + '</select></label>' + number("width", "线宽（毫米）", object.width)
-      + controls + (object.points.length < LIMITS.vertices ? '<button type="button" data-add-vertex>追加折点</button>' : '');
+      + controls + (object.points.length < LIMITS.vertices ? '<button type="button" data-add-vertex>追加折点</button>' : '')
+      + crossingFields(object, folds);
   } else {
     fields = coords + shapeField(SHAPES, object.shape) + number("size", "触符大小（毫米）", object.size);
   }
@@ -62,4 +76,28 @@ export function paperFields(doc) {
     + number("width", "纸宽（毫米）", doc.paper.width) + number("height", "纸高（毫米）", doc.paper.height)
     + number("margin", "页边（毫米）", doc.paper.margin) + number("gap", "图元净距（毫米）", doc.rules.gap)
     + '</div><button type="submit">应用页面设置</button>';
+}
+
+export function foldFields(doc, activeFold) {
+  const folds = doc.folds ?? [];
+  const selected = folds.find(fold => fold.id === activeFold) ?? null;
+  const options = folds.length
+    ? folds.map(fold => option(fold.id, foldLabel(fold), activeFold)).join("")
+    : option("", "还没有折痕", "");
+  const editor = selected
+    ? '<input type="hidden" name="fold-id" value="' + escapeText(selected.id) + '">'
+      + '<label>方向<select name="orientation">'
+      + FOLD_ORIENTATIONS.map(item => option(item, item === "horizontal" ? "横折（水平线，折上下）" : "竖折（垂直线，折左右）", selected.orientation)).join("")
+      + '</select></label>'
+      + '<div class="fields">'
+      + number("axis", "折痕位置（毫米）", selected.axis)
+      + number("safety", "安全带半宽（毫米）", selected.safety)
+      + '</div><div class="actions"><button type="submit">应用折痕</button>'
+      + '<button type="button" id="remove-fold">删除折痕</button></div>'
+    : '<p class="hint">折痕只在画板显示为带，不会印成凸线。横折填距纸顶的 Y，竖折填距纸左的 X。</p>';
+  return '<label>选取折痕<select id="fold-list">' + options + '</select></label>' + editor
+    + '<div class="actions"><button type="button" data-add-fold="horizontal"'
+    + (folds.length >= LIMITS.folds ? " disabled" : "") + ">加横折</button>"
+    + '<button type="button" data-add-fold="vertical"'
+    + (folds.length >= LIMITS.folds ? " disabled" : "") + ">加竖折</button></div>";
 }

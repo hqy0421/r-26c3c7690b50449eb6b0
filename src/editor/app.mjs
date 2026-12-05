@@ -1,10 +1,10 @@
 import { waterCycle } from "../../fixtures/water-cycle.mjs";
-import { LIMITS, parseCells, replaceObject, SHAPES, SHAPE_LABELS, translate } from "../model/document.mjs";
+import { clampFoldsToPaper, FOLD_SAFETY, LIMITS, parseCells, replaceObject, SHAPES, SHAPE_LABELS, translate, withFolds } from "../model/document.mjs";
 import { buildScene } from "../geometry/scene.mjs";
 import { inspectPage } from "../preflight/check.mjs";
 import { escapeText, exportSheet, svgPage } from "../output/svg.mjs";
 import { decodeDraft, encodeDraft, History, readDraft, writeDraft } from "../storage/drafts.mjs";
-import { legendFields, objectFields, option, paperFields } from "./forms.mjs";
+import { foldFields, legendFields, objectFields, option, paperFields } from "./forms.mjs";
 import { offlineControls } from "./offline.mjs";
 import { lessonShelf } from "../storage/lessons.mjs";
 import { LessonDesk } from "./lessons.mjs";
@@ -29,6 +29,7 @@ try {
 const history = new History(doc);
 let selection = doc.objects[0]?.id ?? "";
 let activeLegend = doc.legend[0]?.shape ?? "";
+let activeFold = doc.folds?.[0]?.id ?? "";
 let highlight = "";
 let activeCell = 0;
 let drag = null;
@@ -68,14 +69,17 @@ function renderForms() {
   const entry = model.legend.find(row => row.shape === activeLegend);
   if (!selected) selection = model.objects[0]?.id ?? "";
   if (!entry) activeLegend = model.legend[0]?.shape ?? "";
+  const folds = model.folds ?? [];
+  if (!folds.some(fold => fold.id === activeFold)) activeFold = folds[0]?.id ?? "";
   activeCell = Math.min(activeCell, (findSelected()?.cells?.length ?? 1) - 1);
   $("objects").innerHTML = model.objects.length
     ? model.objects.map(item => option(item.id, item.name, selection)).join("") : option("", "没有图元", "");
-  $("object-form").innerHTML = objectFields(findSelected(), activeCell);
+  $("object-form").innerHTML = objectFields(findSelected(), activeCell, folds);
   $("legend-list").innerHTML = model.legend.length
     ? model.legend.map(row => option(row.shape, row.label, activeLegend)).join("") : option("", "没有图例", "");
   $("legend-form").innerHTML = legendFields(model, activeLegend);
   $("legend-add").disabled = model.legend.length === SHAPES.length;
+  $("fold-form").innerHTML = foldFields(model, activeFold);
   $("paper-form").innerHTML = paperFields(model);
   $("undo").disabled = !history.canUndo;
   $("redo").disabled = !history.canRedo;
@@ -181,8 +185,14 @@ function editedObject(form) {
   const data = new FormData(form);
   const base = { ...object, name: textValue(data, "name") };
   if (object.kind === "line") {
+    const foldIds = (current().folds ?? []).map(fold => fold.id);
+    const crossings = [];
+    for (const foldId of foldIds) {
+      const raw = textValue(data, "cross-" + foldId);
+      if (raw !== "") crossings.push({ fold: foldId, at: Number(raw) });
+    }
     return { ...base, width: numeric(data, "width"), pattern: textValue(data, "pattern"),
-      points: object.points.map((_, i) => ({ x: numeric(data, "x" + i), y: numeric(data, "y" + i) })) };
+      points: object.points.map((_, i) => ({ x: numeric(data, "x" + i), y: numeric(data, "y" + i) })), crossings };
   }
   const positioned = { ...base, x: numeric(data, "x"), y: numeric(data, "y") };
   return object.kind === "braille" ? { ...positioned, cells: parseCells(textValue(data, "cells")) }
@@ -269,11 +279,50 @@ $("legend-add").addEventListener("click", () => {
 $("paper-form").addEventListener("submit", e => {
   e.preventDefault();
   const data = new FormData(e.currentTarget);
-  apply(() => ({
+  apply(() => clampFoldsToPaper({
     ...current(), title: textValue(data, "title"),
-    paper: { width: numeric(data, "width"), height: numeric(data, "height"), margin: numeric(data, "margin") },
     rules: { gap: numeric(data, "gap") }
-  }));
+  }, { width: numeric(data, "width"), height: numeric(data, "height"), margin: numeric(data, "margin") }));
+});
+
+const newFoldId = () => "fold-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+
+$("fold-form").addEventListener("click", e => {
+  if (drag) return;
+  const add = e.target.closest("[data-add-fold]");
+  if (add) {
+    const model = current();
+    const folds = model.folds ?? [];
+    if (folds.length >= LIMITS.folds) { notice("折痕数量已达上限。"); return; }
+    const orientation = add.dataset.addFold;
+    const axis = Math.round((orientation === "horizontal" ? model.paper.height : model.paper.width) / 2);
+    const fold = { id: newFoldId(), orientation, axis, safety: FOLD_SAFETY.default };
+    activeFold = fold.id;
+    apply(() => withFolds(model, [...folds, fold]));
+    return;
+  }
+  if (e.target.id === "remove-fold") {
+    const model = current();
+    apply(() => withFolds(model, (model.folds ?? []).filter(fold => fold.id !== activeFold)));
+  }
+});
+
+$("fold-form").addEventListener("change", e => {
+  if (drag || e.target.id !== "fold-list") return;
+  activeFold = e.target.value;
+  render();
+  $("fold-list").focus();
+});
+
+$("fold-form").addEventListener("submit", e => {
+  e.preventDefault();
+  if (drag) return;
+  const model = current();
+  const data = new FormData(e.currentTarget);
+  const id = textValue(data, "fold-id");
+  const orientation = textValue(data, "orientation");
+  const fold = { id, orientation, axis: numeric(data, "axis"), safety: numeric(data, "safety") };
+  apply(() => withFolds(model, (model.folds ?? []).map(item => item.id === id ? fold : item)));
 });
 
 function svgPoint(event, inverse) {

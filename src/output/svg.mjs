@@ -30,6 +30,30 @@ function renderGroup(group, editor, selected, warned) {
     + '<title>' + escapeText(group.name) + '</title>' + visible + handles + '</g>';
 }
 
+function renderFolds(scene) {
+  const folds = scene.folds ?? [];
+  if (!folds.length) return "";
+  const { width, height } = scene.paper;
+  return '<g class="fold-layer" aria-hidden="true">' + folds.map(fold => {
+    const half = fold.safety;
+    const band = fold.orientation === "horizontal"
+      ? '<rect class="fold-band" x="0" y="' + mm(fold.axis - half) + '" width="' + mm(width)
+        + '" height="' + mm(2 * half) + '"/><line class="fold-axis" x1="0" y1="' + mm(fold.axis)
+        + '" x2="' + mm(width) + '" y2="' + mm(fold.axis) + '"/>'
+      : '<rect class="fold-band" x="' + mm(fold.axis - half) + '" y="0" width="' + mm(2 * half)
+        + '" height="' + mm(height) + '"/><line class="fold-axis" x1="' + mm(fold.axis)
+        + '" y1="0" x2="' + mm(fold.axis) + '" y2="' + mm(height) + '"/>';
+    const crossingMarks = scene.crossings
+      .filter(mark => mark.fold === fold.id)
+      .map(mark => {
+        const cx = fold.orientation === "horizontal" ? mark.at : fold.axis;
+        const cy = fold.orientation === "horizontal" ? fold.axis : mark.at;
+        return '<circle class="fold-crossing" cx="' + mm(cx) + '" cy="' + mm(cy) + '" r="1.6"/>';
+      }).join("");
+    return band + crossingMarks;
+  }).join("") + "</g>";
+}
+
 export function svgPage(title, scene, { editor = false, selected, warned } = {}) {
   const { width, height, margin } = scene.paper;
   const w = mm(width);
@@ -37,6 +61,7 @@ export function svgPage(title, scene, { editor = false, selected, warned } = {})
   const guides = editor
     ? '<rect width="100%" height="100%" fill="white"/><rect class="page-edge" x="' + mm(margin) + '" y="' + mm(margin)
       + '" width="' + mm(width - 2 * margin) + '" height="' + mm(height - 2 * margin) + '" stroke-width=".3"/>'
+      + renderFolds(scene)
     : "";
   const captions = editor ? scene.captions.map(({ x, y, label }) =>
     '<text class="legend-caption" x="' + mm(x) + '" y="' + mm(y) + '" font-size="2.5">' + escapeText(label) + '</text>').join("") : "";

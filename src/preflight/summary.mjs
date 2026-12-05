@@ -6,6 +6,8 @@ export const categories = Object.freeze({
   gap: { label: "凸痕净距", action: "分开被标出的真实凸痕，再重新校查。" },
   legend: { label: "缺少图例", action: "在页底添加这类触符及对应的盲文点号。" },
   empty: { label: "空白图元", action: "补入可触读的点号，或移走无需保留的图元。" },
+  fold: { label: "折痕安全带", action: "把图元移出安全带，或对必须跨折的凸线在指定跨点放行。" },
+  "fold-cell": { label: "盲文格跨折", action: "移动盲文对象，让同一格的六个凸点完整落在折痕同一侧。" },
 });
 
 function identity(issue) {

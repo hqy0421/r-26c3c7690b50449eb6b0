@@ -87,5 +87,9 @@ export function buildScene(doc) {
       braille(entry.cells, x + 12, y - 2.5), point(x + 12, y)));
     captions.push({ x: x + 9, y: y - 4.3, label: entry.label });
   }
-  return { paper: doc.paper, groups, captions };
+  const crossings = [];
+  for (const object of doc.objects) {
+    if (object.kind === "line") for (const item of object.crossings ?? []) crossings.push({ ...item, line: object.id });
+  }
+  return { paper: doc.paper, groups, captions, folds: doc.folds ?? [], crossings };
 }

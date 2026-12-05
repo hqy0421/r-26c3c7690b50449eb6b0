@@ -110,6 +110,9 @@ h2 { font-size: 1.1rem; }
 }
 .teaching-graph .handle { display: none; }
 .teaching-graph .page-edge { fill: none; stroke: #a0a99a; stroke-dasharray: 2 2; }
+.teaching-graph .fold-band { fill: #c98a57; fill-opacity: .16; stroke: #b06d3a; stroke-width: .25; stroke-dasharray: 3 2; }
+.teaching-graph .fold-axis { fill: none; stroke: #9a5a2c; stroke-width: .35; stroke-dasharray: 6 2 1.5 2; }
+.teaching-graph .fold-crossing { fill: #1d6a4f; fill-opacity: .25; stroke: #1d6a4f; stroke-width: .4; }
 .teaching-graph .legend-caption { fill: var(--muted); }
 .teaching-graph .selected { stroke: #195f46; }
 .teaching-graph .selected circle { fill: #195f46; }
@@ -133,6 +136,10 @@ h2 { font-size: 1.1rem; }
 #board .warning circle:not(.handle) { fill: #a0372b; }
 #board .handle { fill: transparent; stroke: transparent; }
 #board .page-edge { stroke: #a09c90; fill: none; stroke-dasharray: 2 2; }
+#board .fold-layer { pointer-events: none; }
+#board .fold-band { fill: #c98a57; fill-opacity: .16; stroke: #b06d3a; stroke-width: .25; stroke-dasharray: 3 2; }
+#board .fold-axis { stroke: #9a5a2c; stroke-width: .35; stroke-dasharray: 6 2 1.5 2; }
+#board .fold-crossing { fill: #1d6a4f; fill-opacity: .25; stroke: #1d6a4f; stroke-width: .4; }
 #board .legend-caption { font-family: sans-serif; fill: var(--muted); }
 button, .button, input, select { color: inherit; font: inherit; }
 button, .button { display: inline-flex; align-items: center; min-height: 44px; padding: .35rem .63rem; border: 1px solid var(--border); border-radius: .48rem; background: #fffdf7; cursor: pointer; }
